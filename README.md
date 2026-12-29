@@ -21,7 +21,6 @@
 - [Estrutura](#estrutura)
 - [Testes](#testes)
 - [Segurança](#segurança)
-- [Roteiro](#roteiro)
 - [Contribuindo](#contribuindo)
 - [Licença](#licença)
 - [Autor](#autor)
@@ -109,17 +108,6 @@ Os testes conferem os arquivos principais, as referências do index, a ausência
 
 <p align="right">(<a href="#topo">voltar ao topo</a>)</p>
 
-## Roteiro
-
-- [x] Paletas com harmonias, travar cor e tecla Espaço
-- [x] Contraste WCAG com correção automática
-- [x] Matriz de contraste e simulação de daltonismo
-- [x] Escala de tons e paleta de imagem
-- [x] Exportação em CSS, Tailwind, SCSS e JSON
-- [x] Salvar paletas favoritas no navegador
-- [x] Compartilhar paleta por link
-
-<p align="right">(<a href="#topo">voltar ao topo</a>)</p>
 
 ## Contribuindo
 
