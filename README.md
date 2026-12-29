@@ -4,7 +4,7 @@
   <img src="assets/logo.svg" alt="Logo do Matiz: faixas de cor de uma cartela de tintas" width="96" />
   <h1>Matiz</h1>
   <p>Cores e acessibilidade direto no navegador: paletas, contraste WCAG, daltonismo e exportação para o seu código.</p>
-  <p><a href="https://matiz-cores.vercel.app/"><strong>Usar o Matiz »</strong></a></p>
+  <p><a href="https://matiz-cores.vercel.app/"><strong>Usar o Matiz »</strong></a> · <a href="https://migi-i.github.io/matiz/">também no GitHub Pages</a></p>
   <p>
     <img alt="CI" src="https://github.com/Migi-i/matiz/actions/workflows/ci.yml/badge.svg" />
     <img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg" />
@@ -59,7 +59,7 @@ Sem framework e sem biblioteca externa: HTML, CSS e JavaScript puros, com as con
 
 ## Como usar
 
-1. Abra [matiz-cores.vercel.app](https://matiz-cores.vercel.app/).
+1. Abra [matiz-cores.vercel.app](https://matiz-cores.vercel.app/) ou [migi-i.github.io/matiz](https://migi-i.github.io/matiz/).
 2. Aperte **Espaço** até uma paleta te agradar, trave as cores que quiser manter.
 3. Teste o contraste, ajuste no editor e exporte no formato do seu projeto.
 
