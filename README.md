@@ -134,7 +134,7 @@ Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
 
 ## Autor
 
-**Pedro Henrique Gonçalves**, estudante de ADS na FAETERJ, buscando estágio de desenvolvimento front-end.
+**Pedro Henrique Gonçalves**, estudante de ADS na FAETERJ.
 
 - GitHub: [@Migi-i](https://github.com/Migi-i)
 
