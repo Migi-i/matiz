@@ -28,7 +28,7 @@
 
 ## Sobre o projeto
 
-O Matiz é a ferramenta de cores da mesma família do [Grampo](https://github.com/Migi-i/grampo): tudo roda no seu navegador, sem upload e sem cadastro. A imagem que você envia para extrair uma paleta nunca sai do seu aparelho.
+O Matiz é uma ferramenta de cores que roda inteiramente no seu navegador, sem upload e sem cadastro. A imagem que você envia para extrair uma paleta nunca sai do seu aparelho.
 
 Ele é **gratuito** e foi pensado para quem desenha interfaces e precisa decidir cor com critério: gerar paleta, testar se o texto passa no contraste, simular como quem tem daltonismo enxerga e exportar o resultado pronto para colar no código.
 
@@ -137,6 +137,5 @@ Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
 **Pedro Henrique Gonçalves**, estudante de ADS na FAETERJ, buscando estágio de desenvolvimento front-end.
 
 - GitHub: [@Migi-i](https://github.com/Migi-i)
-- Outro projeto: [Grampo](https://github.com/Migi-i/grampo), ferramentas de PDF no navegador
 
 <p align="right">(<a href="#topo">voltar ao topo</a>)</p>
