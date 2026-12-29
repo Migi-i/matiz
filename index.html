@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Matiz: Cores e Acessibilidade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="#topo">Matiz<span class="dot" aria-hidden="true">.</span></a>
+        <nav aria-label="Seções">
+          <a href="#paleta">Paleta</a>
+          <a href="#contraste">Contraste</a>
+          <a href="#daltonismo">Daltonismo</a>
+          <a href="#tons">Tons</a>
+          <a href="#imagem">Imagem</a>
+          <a href="#exportar">Exportar</a>
+        </nav>
+        <button class="btn primary" id="btn-random-top" type="button" style="margin-left:auto">Nova paleta</button>
+      </div>
+    </header>
+
+    <main class="wrap" id="topo">
+      <div class="intro">
+        <p>Monte uma paleta a partir de uma cor e confira se o texto continua legível nela.</p>
+      </div>
+
+      <!-- PALETA -->
+      <div id="paleta">
+        <div class="space-bar">
+          <button class="space-key" id="space-key" type="button" aria-label="Gerar nova paleta (atalho: tecla Espaço)">Espaço</button>
+          <span class="space-note">gera uma nova paleta; as cores travadas ficam.</span>
+        </div>
+        <div class="stage" id="stage" role="list" aria-label="Paleta atual"></div>
+
+        <div class="editor" id="editor" hidden tabindex="-1" aria-label="Editor de cor">
+          <div class="editor-head">
+            <div class="editor-preview" id="editor-preview" aria-hidden="true"></div>
+            <div>
+              <h3>Editar cor <span id="editor-name"></span></h3>
+              <div class="editor-hex" id="editor-hex"></div>
+            </div>
+            <button class="editor-close" id="editor-close" type="button" aria-label="Fechar editor" title="Fechar">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5l14 14M19 5L5 19"></path></svg>
+            </button>
+          </div>
+          <div class="editor-grid">
+            <div class="editor-group">
+              <div class="ctl-label">Código</div>
+              <input class="hex-input" id="editor-hex-input" maxlength="7" spellcheck="false" aria-label="HEX da cor editada" />
+              <div class="fmt-list">
+                <button class="fmt-btn" id="fmt-hex" type="button" title="Copiar em HEX"><span>HEX</span><span class="mono" id="fmt-hex-val"></span></button>
+                <button class="fmt-btn" id="fmt-rgb" type="button" title="Copiar em RGB"><span>RGB</span><span class="mono" id="fmt-rgb-val"></span></button>
+                <button class="fmt-btn" id="fmt-hsl" type="button" title="Copiar em HSL"><span>HSL</span><span class="mono" id="fmt-hsl-val"></span></button>
+              </div>
+              <p class="hint">Clique num formato para copiar.</p>
+            </div>
+            <div class="editor-group">
+              <div class="ctl-label">HSL</div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="sl-h">Matiz</label><span class="num-wrap"><input class="num-input" id="num-h" type="number" min="0" max="360" step="1" aria-label="Matiz em graus" /><span aria-hidden="true">°</span></span></div>
+                <input class="slider" id="sl-h" type="range" min="0" max="360" step="1" aria-label="Matiz" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="sl-s">Saturação</label><span class="num-wrap"><input class="num-input" id="num-s" type="number" min="0" max="100" step="1" aria-label="Saturação em porcentagem" /><span aria-hidden="true">%</span></span></div>
+                <input class="slider" id="sl-s" type="range" min="0" max="100" step="1" aria-label="Saturação" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="sl-l">Luz</label><span class="num-wrap"><input class="num-input" id="num-l" type="number" min="0" max="100" step="1" aria-label="Luz em porcentagem" /><span aria-hidden="true">%</span></span></div>
+                <input class="slider" id="sl-l" type="range" min="0" max="100" step="1" aria-label="Luz" />
+              </div>
+            </div>
+            <div class="editor-group">
+              <div class="ctl-label">RGB</div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="sl-r">Vermelho</label><span class="num-wrap"><input class="num-input" id="num-r" type="number" min="0" max="255" step="1" aria-label="Vermelho de 0 a 255" /></span></div>
+                <input class="slider" id="sl-r" type="range" min="0" max="255" step="1" aria-label="Vermelho" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="sl-g">Verde</label><span class="num-wrap"><input class="num-input" id="num-g" type="number" min="0" max="255" step="1" aria-label="Verde de 0 a 255" /></span></div>
+                <input class="slider" id="sl-g" type="range" min="0" max="255" step="1" aria-label="Verde" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="sl-b">Azul</label><span class="num-wrap"><input class="num-input" id="num-b" type="number" min="0" max="255" step="1" aria-label="Azul de 0 a 255" /></span></div>
+                <input class="slider" id="sl-b" type="range" min="0" max="255" step="1" aria-label="Azul" />
+              </div>
+            </div>
+            <div class="editor-group">
+              <div class="ctl-label">Variações de luz</div>
+              <div class="variations" id="editor-variations" role="group" aria-label="Variações de luz da cor"></div>
+              <div class="editor-actions">
+                <label class="sys-picker">
+                  <input type="color" class="well-input sys-input" id="editor-system" aria-label="Abrir o seletor de cor do sistema" />
+                  <span>Seletor do sistema</span>
+                </label>
+                <button class="btn" id="editor-eyedropper" type="button" hidden>Conta-gotas da tela</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="controls">
+          <div>
+            <div class="ctl-label">Harmonia</div>
+            <div class="pills" id="harmonies" role="group" aria-label="Tipo de harmonia"></div>
+          </div>
+          <div>
+            <div class="ctl-label">Cor base</div>
+            <div class="base-ctl">
+              <input type="color" class="well-input" id="base-color" value="#B33A2B" aria-label="Escolher cor base" title="Escolher cor base" />
+              <input class="hex-input" id="base-hex" value="#B33A2B" maxlength="7" spellcheck="false" aria-label="HEX da cor base" />
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <div class="ctl-actions">
+            <div class="ctl-label">&nbsp;</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" id="btn-undo" type="button" disabled>Desfazer</button>
+              <button class="btn" id="btn-png" type="button">Baixar PNG</button>
+              <button class="btn primary" id="btn-random" type="button">Gerar outra</button>
+            </div>
+          </div>
+          <p class="hint" style="width:100%;margin:0">Clique no código para copiar. O lápis abre o editor com todas as opções da cor, e o botão “testar” manda a cor para o verificador de contraste.</p>
+        </div>
+      </div>
+
+      <!-- CONTRASTE -->
+      <section id="contraste">
+        <h2>Contraste</h2>
+        <p class="sub">Escolha a cor do texto e a do fundo. Pela WCAG, texto comum precisa de 4,5:1 no nível AA e 7:1 no AAA; texto grande, 3:1 e 4,5:1.</p>
+        <div class="grid-2">
+          <div class="card">
+            <div class="pair">
+              <div class="field">
+                <label for="fg-hex">Cor do texto</label>
+                <div class="row">
+                  <input type="color" class="well-input" id="fg-color" value="#FFFFFF" aria-label="Escolher cor do texto" title="Escolher cor do texto" />
+                  <input class="hex-input" id="fg-hex" value="#FFFFFF" maxlength="7" spellcheck="false" />
+                </div>
+              </div>
+              <button class="swap-btn" id="btn-swap" type="button" aria-label="Trocar texto e fundo">trocar</button>
+              <div class="field">
+                <label for="bg-hex">Cor do fundo</label>
+                <div class="row">
+                  <input type="color" class="well-input" id="bg-color" value="#B33A2B" aria-label="Escolher cor do fundo" title="Escolher cor do fundo" />
+                  <input class="hex-input" id="bg-hex" value="#B33A2B" maxlength="7" spellcheck="false" />
+                </div>
+              </div>
+            </div>
+
+            <div class="ratio-big">
+              <span class="num" id="ratio-num">—</span>
+              <span class="verdict" id="ratio-verdict"></span>
+            </div>
+
+            <div class="badges" id="badges"></div>
+
+            <div class="suggest" id="suggest-box">
+              <p id="suggest-label">Textos que passam no AA sobre esse fundo:</p>
+              <div class="chips" id="suggest-chips"></div>
+            </div>
+
+            <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">
+              <button class="btn primary" id="btn-fix" type="button">Ajustar o texto para AA</button>
+              <button class="btn" id="btn-fix-aaa" type="button">Ajustar para AAA</button>
+            </div>
+          </div>
+
+          <div class="preview" id="preview">
+            <h3>Leitura em tela</h3>
+            <p>Este parágrafo está em tamanho comum. Abaixo de 4,5:1, a leitura fica difícil para muita gente: em tela com brilho baixo, no sol ou com baixa visão.</p>
+            <span class="fake-btn" id="preview-btn">Botão</span>
+            <p class="small">Legendas e notas de rodapé também precisam de contraste. <a href="#contraste" id="preview-link">Um link</a> não deve depender só da cor para ser reconhecido.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- MATRIZ + DALTONISMO -->
+      <section id="daltonismo">
+        <h2>Matriz e daltonismo</h2>
+        <p class="sub">A matriz cruza todas as cores da paleta: cada célula é um par de texto e fundo, e clicar nela abre o par no verificador. Ao lado, a mesma paleta como ela aparece em cada tipo de daltonismo.</p>
+        <div class="grid-2">
+          <div class="card">
+            <div class="ctl-label" style="margin-bottom:12px">Matriz de contraste (linha: texto, coluna: fundo)</div>
+            <div class="matrix" id="matrix"></div>
+            <p class="hint" id="matrix-summary" style="margin:14px 0 0"></p>
+          </div>
+          <div class="card" id="blind-card"></div>
+        </div>
+      </section>
+
+      <!-- ESCALA -->
+      <section id="tons">
+        <h2>Tons da cor base</h2>
+        <p class="sub">Onze tons, do 50 ao 950. Os marcados com <span class="mono" style="font-size:0.88em">AA</span> já funcionam como texto sobre branco. Clique para copiar o código.</p>
+        <div class="scale" id="scale"></div>
+      </section>
+
+      <!-- IMAGEM + EXPORTAR -->
+      <section id="imagem">
+        <h2>Cor de uma imagem</h2>
+        <p class="sub">Envie uma foto ou uma captura de tela e o Matiz separa as cores que mais aparecem nela.</p>
+        <div class="grid-2">
+          <div class="card">
+            <div class="drop" id="drop" role="button" tabindex="0" aria-label="Enviar imagem para extrair cores">
+              <b>Arraste uma imagem ou clique para escolher</b>
+              PNG, JPG ou WebP. A imagem fica no seu aparelho.
+            </div>
+            <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            <div class="img-result" id="img-result">
+              <img id="img-preview" alt="Imagem enviada para extração de cores" />
+              <div class="extracted" id="extracted"></div>
+              <div class="img-actions">
+                <button class="btn primary" id="btn-apply-img" type="button">Usar como paleta</button>
+                <span class="hint" style="align-self:center">Clique numa cor extraída para copiar.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="exportar">
+            <div class="ctl-label">Exportar a paleta</div>
+            <div class="tabs" id="export-tabs" role="group" aria-label="Formato de exportação"></div>
+            <pre id="export-code" tabindex="0" aria-label="Código da paleta"></pre>
+            <div class="export-actions">
+              <button class="btn primary" id="btn-copy-code" type="button">Copiar código</button>
+              <button class="btn" id="btn-download-code" type="button">Baixar arquivo</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <b>Matiz.</b> Critérios de contraste da <b>WCAG 2.2</b> (W3C): AA pede 4,5:1 para texto comum e 3:1 para texto grande; AAA pede 7:1 e 4,5:1.
+        As simulações de daltonismo são aproximações. Quando a decisão for importante, teste também com pessoas daltônicas.
+      </footer>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="js/app.js"></script>
+  </body>
+</html>
