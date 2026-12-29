@@ -97,7 +97,8 @@
         fg: "#FFFFFF",
         bg: "#B33A2B",
         exportFmt: "css",
-        extracted: []
+        extracted: [],
+        paletteName: null
       };
       var undoStack = [];
       var editingIndex = -1;
@@ -145,6 +146,320 @@
           document.body.removeChild(ta);
         }
       }
+
+      /* ============ salvar paleta / compartilhar por link ============ */
+      var SAVED_KEY = "matiz.paletas.v1";
+      var SAVED_LIMIT = 60;
+      /* endereço público do Matiz: é para ele que o link compartilhado aponta */
+      var CANONICAL_URL = "https://matiz-cores.vercel.app/";
+
+      function validColors(colors) {
+        return Array.isArray(colors) && colors.length === 5 && colors.every(function (c) {
+          return typeof c === "string" && /^#?[0-9a-fA-F]{6}$/.test(c.trim());
+        });
+      }
+      function cleanPaletteData(data) {
+        if (!data || !validColors(data.colors)) return null;
+        var harmony = HARMONIES.some(function (h) { return h.id === data.harmony; }) ? data.harmony : state.harmony;
+        return {
+          name: typeof data.name === "string" && data.name.trim() ? data.name.trim().slice(0, 60) : null,
+          colors: data.colors.map(normHex),
+          base: typeof data.base === "string" && isHex(data.base) ? normHex(data.base) : normHex(data.colors[0]),
+          harmony: harmony
+        };
+      }
+      function currentPaletteData() {
+        return {
+          name: state.paletteName,
+          colors: state.palette.map(function (p) { return p.hex; }),
+          base: state.base,
+          harmony: state.harmony
+        };
+      }
+      function applyPaletteData(data) {
+        state.palette = data.colors.map(function (hex) { return { hex: hex, locked: false }; });
+        state.base = data.base;
+        state.harmony = data.harmony;
+        state.paletteName = data.name;
+        state.bg = data.base;
+        state.fg = bestInk(data.base);
+      }
+
+      /* --- guardadas neste navegador --- */
+      function loadSaved() {
+        try {
+          var raw = window.localStorage.getItem(SAVED_KEY);
+          if (!raw) return [];
+          var list = JSON.parse(raw);
+          if (!Array.isArray(list)) return [];
+          return list.map(function (item) {
+            var clean = cleanPaletteData(item);
+            if (!clean) return null;
+            clean.id = typeof item.id === "string" && /^[A-Za-z0-9_-]+$/.test(item.id) ? item.id : Math.random().toString(36).slice(2);
+            if (!clean.name) clean.name = "Paleta sem nome";
+            clean.createdAt = typeof item.createdAt === "number" ? item.createdAt : Date.now();
+            return clean;
+          }).filter(Boolean).slice(0, SAVED_LIMIT);
+        } catch (e) { return []; }
+      }
+      var savedPalettes = loadSaved();
+      var pendingDeleteId = null;
+      var pendingDeleteTimer = null;
+      var savedRenderSig = "";
+
+      function persistSaved() {
+        try {
+          window.localStorage.setItem(SAVED_KEY, JSON.stringify(savedPalettes));
+          return true;
+        } catch (e) { return false; }
+      }
+      function harmonyLabel(id) {
+        var h = HARMONIES.filter(function (x) { return x.id === id; })[0];
+        return h ? h.label : "";
+      }
+      function savedDate(ts) {
+        try {
+          return new Date(ts).toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" });
+        } catch (e) { return ""; }
+      }
+      function renderSaved() {
+        var current = state.palette.map(function (p) { return p.hex; }).join("-");
+        var sig = current + "|" + pendingDeleteId + "|" + savedPalettes.map(function (p) {
+          return p.id + p.name + p.colors.join("-");
+        }).join("|");
+        if (sig === savedRenderSig) return;
+        savedRenderSig = sig;
+        var grid = $("saved-grid");
+        grid.innerHTML = "";
+        $("saved-empty").style.display = savedPalettes.length ? "none" : "";
+        savedPalettes.forEach(function (pal) {
+          var isCurrent = pal.colors.join("-") === current;
+          var card = document.createElement("article");
+          card.className = "saved-card" + (isCurrent ? " current" : "");
+          card.dataset.id = pal.id;
+
+          var strip = document.createElement("button");
+          strip.type = "button";
+          strip.className = "saved-strip";
+          strip.setAttribute("aria-label", "Abrir a paleta " + pal.name);
+          strip.title = "Abrir esta paleta";
+          pal.colors.forEach(function (hex) {
+            var seg = document.createElement("i");
+            seg.style.background = hex;
+            strip.appendChild(seg);
+          });
+          strip.addEventListener("click", function () { openSaved(pal.id); });
+          card.appendChild(strip);
+
+          var body = document.createElement("div");
+          body.className = "saved-body";
+          var title = document.createElement("div");
+          title.className = "saved-title";
+          var h3 = document.createElement("h3");
+          h3.textContent = pal.name;
+          title.appendChild(h3);
+          if (isCurrent) {
+            var badge = document.createElement("span");
+            badge.className = "saved-current";
+            badge.textContent = "atual";
+            title.appendChild(badge);
+          }
+          body.appendChild(title);
+
+          var hexes = document.createElement("div");
+          hexes.className = "saved-hexes";
+          hexes.textContent = pal.colors.join("  ");
+          body.appendChild(hexes);
+
+          var meta = document.createElement("div");
+          meta.className = "saved-meta";
+          meta.textContent = harmonyLabel(pal.harmony) + " · salva em " + savedDate(pal.createdAt);
+          body.appendChild(meta);
+
+          var actions = document.createElement("div");
+          actions.className = "saved-actions";
+          var openBtn = document.createElement("button");
+          openBtn.type = "button"; openBtn.className = "btn small primary"; openBtn.textContent = "Abrir";
+          openBtn.addEventListener("click", function () { openSaved(pal.id); });
+          var linkBtn = document.createElement("button");
+          linkBtn.type = "button"; linkBtn.className = "btn small"; linkBtn.textContent = "Copiar link";
+          linkBtn.setAttribute("aria-label", "Copiar o link da paleta " + pal.name);
+          linkBtn.addEventListener("click", function () { copyPaletteLink(pal); });
+          var delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn small danger" + (pendingDeleteId === pal.id ? " confirm" : "");
+          delBtn.textContent = pendingDeleteId === pal.id ? "Confirmar exclusão" : "Excluir";
+          delBtn.setAttribute("aria-label", (pendingDeleteId === pal.id ? "Confirmar a exclusão da paleta " : "Excluir a paleta ") + pal.name);
+          delBtn.addEventListener("click", function () { deleteSaved(pal.id); });
+          actions.appendChild(openBtn);
+          actions.appendChild(linkBtn);
+          actions.appendChild(delBtn);
+          body.appendChild(actions);
+          card.appendChild(body);
+          grid.appendChild(card);
+        });
+      }
+      function openSaved(id) {
+        var pal = savedPalettes.filter(function (p) { return p.id === id; })[0];
+        if (!pal) return;
+        closeEditor(false);
+        pushHistory();
+        applyPaletteData(pal);
+        update();
+        document.getElementById("paleta").scrollIntoView({ behavior: "smooth", block: "start" });
+        toast("Paleta “" + pal.name + "” aberta.");
+      }
+      function deleteSaved(id) {
+        var pal = savedPalettes.filter(function (p) { return p.id === id; })[0];
+        if (!pal) return;
+        if (pendingDeleteId !== id) {
+          pendingDeleteId = id;
+          clearTimeout(pendingDeleteTimer);
+          pendingDeleteTimer = setTimeout(function () {
+            pendingDeleteId = null;
+            renderSaved();
+          }, 4000);
+          renderSaved();
+          var btn = document.querySelector('.saved-card[data-id="' + id + '"] .btn.danger');
+          if (btn) btn.focus();
+          return;
+        }
+        clearTimeout(pendingDeleteTimer);
+        pendingDeleteId = null;
+        savedPalettes = savedPalettes.filter(function (p) { return p.id !== id; });
+        persistSaved();
+        renderSaved();
+        $("saved-title").focus({ preventScroll: true });
+        toast("Paleta “" + pal.name + "” excluída.");
+      }
+      function flashSaved(id) {
+        var card = document.querySelector('.saved-card[data-id="' + id + '"]');
+        if (!card) return;
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("flash");
+        setTimeout(function () { card.classList.remove("flash"); }, 1800);
+      }
+
+      /* --- painel de salvar --- */
+      function suggestedName() {
+        if (state.paletteName) return state.paletteName;
+        var base = colorName(state.base);
+        var name = base.charAt(0).toUpperCase() + base.slice(1) + " " + harmonyLabel(state.harmony).toLowerCase();
+        var taken = savedPalettes.map(function (p) { return p.name.toLowerCase(); });
+        if (taken.indexOf(name.toLowerCase()) === -1) return name;
+        for (var n = 2; ; n++) {
+          if (taken.indexOf((name + " " + n).toLowerCase()) === -1) return name + " " + n;
+        }
+      }
+      function openSavePanel() {
+        var preview = $("save-preview");
+        preview.innerHTML = "";
+        state.palette.forEach(function (p) {
+          var seg = document.createElement("i");
+          seg.style.background = p.hex;
+          preview.appendChild(seg);
+        });
+        $("save-name").value = suggestedName();
+        $("save-panel").hidden = false;
+        $("btn-save").setAttribute("aria-expanded", "true");
+        $("save-name").focus();
+        $("save-name").select();
+      }
+      function closeSavePanel(returnFocus) {
+        if ($("save-panel").hidden) return;
+        $("save-panel").hidden = true;
+        $("btn-save").setAttribute("aria-expanded", "false");
+        if (returnFocus) $("btn-save").focus({ preventScroll: true });
+      }
+      $("btn-save").addEventListener("click", function () {
+        if ($("save-panel").hidden) openSavePanel();
+        else closeSavePanel(true);
+      });
+      $("btn-save-cancel").addEventListener("click", function () { closeSavePanel(true); });
+      $("save-panel").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var data = currentPaletteData();
+        var existing = savedPalettes.filter(function (p) {
+          return p.colors.join("-") === data.colors.join("-");
+        })[0];
+        closeSavePanel(false);
+        if (existing) {
+          toast("Essa paleta já está salva como “" + existing.name + "”.");
+          flashSaved(existing.id);
+          return;
+        }
+        if (savedPalettes.length >= SAVED_LIMIT) {
+          toast("Você já tem " + SAVED_LIMIT + " paletas salvas. Exclua alguma para salvar outra.");
+          document.getElementById("salvas").scrollIntoView({ behavior: "smooth" });
+          return;
+        }
+        data.name = $("save-name").value.trim().slice(0, 60) || suggestedName();
+        data.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        data.createdAt = Date.now();
+        savedPalettes.unshift(data);
+        state.paletteName = data.name;
+        var persisted = persistSaved();
+        renderSaved();
+        flashSaved(data.id);
+        toast(persisted
+          ? "Paleta “" + data.name + "” salva neste navegador."
+          : "Paleta “" + data.name + "” salva nesta sessão. Este navegador não permitiu guardar para depois.");
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !$("save-panel").hidden) closeSavePanel(true);
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          if ($("save-panel").hidden) openSavePanel();
+        }
+      });
+
+      /* --- link da paleta: as cores vão no endereço --- */
+      function paletteHash(data) {
+        var params = new URLSearchParams();
+        params.set("paleta", data.colors.map(function (c) { return c.replace("#", ""); }).join("-"));
+        params.set("harmonia", data.harmony);
+        params.set("base", data.base.replace("#", ""));
+        if (data.name) params.set("nome", data.name);
+        return "#" + params.toString();
+      }
+      function paletteFromHash() {
+        var hash = window.location.hash.slice(1);
+        if (hash.indexOf("paleta=") !== 0) return null;
+        var params = new URLSearchParams(hash);
+        return cleanPaletteData({
+          name: params.get("nome"),
+          colors: (params.get("paleta") || "").split("-"),
+          base: params.get("base"),
+          harmony: params.get("harmonia")
+        });
+      }
+      function copyPaletteLink(data) {
+        /* o link sempre aponta para o endereço oficial do Matiz, não importa
+           onde a página esteja aberta (Vercel, GitHub Pages ou arquivo local) */
+        var link = CANONICAL_URL + paletteHash(data);
+        copyText(link, "Link copiado. Quem abrir vê esta paleta.");
+      }
+      $("btn-share").addEventListener("click", function () {
+        var data = currentPaletteData();
+        try { window.history.replaceState(null, "", paletteHash(data)); } catch (e) { /* sem permissão: o link copiado continua válido */ }
+        copyPaletteLink(data);
+      });
+      /* se a página foi aberta por um link de paleta, o endereço acompanha
+         as mudanças, para copiar da barra de endereço também funcionar */
+      function syncPaletteHash() {
+        if (window.location.hash.indexOf("#paleta=") !== 0) return;
+        try { window.history.replaceState(null, "", paletteHash(currentPaletteData())); } catch (e) { /* ignora */ }
+      }
+      window.addEventListener("hashchange", function () {
+        var data = paletteFromHash();
+        if (!data) return;
+        if (data.colors.join("-") === state.palette.map(function (p) { return p.hex; }).join("-")) return;
+        closeEditor(false);
+        pushHistory();
+        applyPaletteData(data);
+        update();
+        toast(data.name ? "Paleta “" + data.name + "” carregada do link." : "Paleta do link carregada.");
+      });
 
       /* ============ render: paleta ============ */
       function renderPalette() {
@@ -247,6 +562,7 @@
       function applyEdit(hex) {
         if (editingIndex < 0) return;
         state.palette[editingIndex].hex = hex.toUpperCase();
+        state.paletteName = null;
         update();
         syncEditor();
       }
@@ -367,6 +683,7 @@
             closeEditor(false);
             pushHistory();
             state.harmony = h.id;
+            state.paletteName = null;
             applyGenerated();
             update();
           });
@@ -764,6 +1081,7 @@
           return { hex: state.palette[i] && state.palette[i].locked ? state.palette[i].hex : hex, locked: !!(state.palette[i] && state.palette[i].locked) };
         });
         state.base = picks[0];
+        state.paletteName = null;
         update();
         document.getElementById("paleta").scrollIntoView({ behavior: "smooth" });
         toast("Paleta da imagem aplicada.");
@@ -777,6 +1095,7 @@
         }
         closeEditor(false);
         pushHistory();
+        state.paletteName = null;
         state.base = hslToHex(Math.random() * 360, 52 + Math.random() * 36, 42 + Math.random() * 18);
         applyGenerated();
         update();
@@ -791,6 +1110,7 @@
         closeEditor(false);
         var prev = JSON.parse(undoStack.pop());
         state.base = prev.base; state.harmony = prev.harmony; state.palette = prev.palette;
+        state.paletteName = null;
         $("btn-undo").disabled = !undoStack.length;
         update();
         toast("Paleta anterior de volta.");
@@ -813,6 +1133,7 @@
       });
       $("base-color").addEventListener("input", function (e) {
         closeEditor(false);
+        state.paletteName = null;
         state.base = e.target.value.toUpperCase();
         applyGenerated();
         update();
@@ -821,6 +1142,7 @@
         if (isHex(e.target.value)) {
           closeEditor(false);
           pushHistory();
+          state.paletteName = null;
           state.base = normHex(e.target.value);
           applyGenerated();
           update();
@@ -835,8 +1157,18 @@
         renderBlind();
         renderScale();
         renderExport();
+        renderSaved();
+        syncPaletteHash();
       }
 
-      applyGenerated();
+      /* abrir por um link compartilhado já mostra a paleta do link */
+      var linkedPalette = paletteFromHash();
+      if (linkedPalette) applyPaletteData(linkedPalette);
+      else applyGenerated();
       update();
+      if (linkedPalette) {
+        toast(linkedPalette.name
+          ? "Paleta “" + linkedPalette.name + "” carregada do link."
+          : "Paleta do link carregada.");
+      }
     

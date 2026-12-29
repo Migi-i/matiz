@@ -54,6 +54,7 @@ Sem framework e sem biblioteca externa: HTML, CSS e JavaScript puros, com as con
 - **Escala de tons**: do 50 ao 950 a partir de qualquer cor
 - **Paleta de imagem**: extrai as cores dominantes de uma imagem enviada
 - **Exportar**: CSS, Tailwind, SCSS e JSON
+- **Paletas salvas**: guarde favoritas neste navegador e compartilhe por link
 
 <p align="right">(<a href="#topo">voltar ao topo</a>)</p>
 
@@ -115,8 +116,8 @@ Os testes conferem os arquivos principais, as referências do index, a ausência
 - [x] Matriz de contraste e simulação de daltonismo
 - [x] Escala de tons e paleta de imagem
 - [x] Exportação em CSS, Tailwind, SCSS e JSON
-- [ ] Salvar paletas favoritas no navegador
-- [ ] Compartilhar paleta por link
+- [x] Salvar paletas favoritas no navegador
+- [x] Compartilhar paleta por link
 
 <p align="right">(<a href="#topo">voltar ao topo</a>)</p>
 

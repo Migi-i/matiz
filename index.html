@@ -9,6 +9,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>Matiz: Cores e Acessibilidade</title>
+    <meta name="description" content="Matiz: monte, salve e compartilhe paletas de cores por link, verifique o contraste pela WCAG, simule daltonismo, extraia cores de imagens e exporte em CSS, Tailwind, SCSS ou JSON." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
@@ -20,6 +21,7 @@
         <a class="brand" href="#topo">Matiz<span class="dot" aria-hidden="true">.</span></a>
         <nav aria-label="Seções">
           <a href="#paleta">Paleta</a>
+          <a href="#salvas">Salvas</a>
           <a href="#contraste">Contraste</a>
           <a href="#daltonismo">Daltonismo</a>
           <a href="#tons">Tons</a>
@@ -40,7 +42,23 @@
         <div class="space-bar">
           <button class="space-key" id="space-key" type="button" aria-label="Gerar nova paleta (atalho: tecla Espaço)">Espaço</button>
           <span class="space-note">gera uma nova paleta; as cores travadas ficam.</span>
+          <div class="space-actions">
+            <button class="btn" id="btn-save" type="button" aria-expanded="false" aria-controls="save-panel" title="Salvar esta paleta neste navegador">Salvar paleta</button>
+            <button class="btn" id="btn-share" type="button" title="Copiar um link que abre esta paleta">Compartilhar por link</button>
+          </div>
         </div>
+
+        <form class="save-panel" id="save-panel" hidden>
+          <div class="save-preview" id="save-preview" aria-hidden="true"></div>
+          <div class="save-field">
+            <label for="save-name">Nome da paleta</label>
+            <input class="name-input" id="save-name" maxlength="60" autocomplete="off" placeholder="Ex.: identidade da loja" />
+          </div>
+          <div class="save-buttons">
+            <button class="btn primary" id="btn-save-confirm" type="submit">Salvar</button>
+            <button class="btn" id="btn-save-cancel" type="button">Cancelar</button>
+          </div>
+        </form>
         <div class="stage" id="stage" role="list" aria-label="Paleta atual"></div>
 
         <div class="editor" id="editor" hidden tabindex="-1" aria-label="Editor de cor">
@@ -132,6 +150,17 @@
           <p class="hint" style="width:100%;margin:0">Clique no código para copiar. O lápis abre o editor com todas as opções da cor, e o botão “testar” manda a cor para o verificador de contraste.</p>
         </div>
       </div>
+
+      <!-- PALETAS SALVAS -->
+      <section id="salvas">
+        <h2 tabindex="-1" id="saved-title">Paletas salvas</h2>
+        <p class="sub">Ficam guardadas neste navegador, neste aparelho, sem cadastro. Para mandar uma paleta para outra pessoa, copie o link dela: as cores vão no próprio endereço.</p>
+        <div class="saved-grid" id="saved-grid"></div>
+        <div class="saved-empty" id="saved-empty">
+          <b>Nenhuma paleta salva ainda</b>
+          Monte uma paleta acima e clique em “Salvar paleta”.
+        </div>
+      </section>
 
       <!-- CONTRASTE -->
       <section id="contraste">
