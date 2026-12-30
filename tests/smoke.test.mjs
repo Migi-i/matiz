@@ -31,3 +31,92 @@ test('funcoes de cor e contraste presentes', () => {
   assert.match(js, /contrast|contraste/i);
   assert.match(js, /palette|paleta/i);
 });
+
+import vm from 'node:vm';
+
+/* extrai as funcoes puras de cor e geracao do app.js para testar de verdade,
+   sem precisar de DOM */
+const appJs = read('js/app.js');
+const segment = appJs.slice(appJs.indexOf('function clamp'), appJs.indexOf('function applyGenerated'));
+const api = vm.runInNewContext(
+  segment + '\n;({ generate, state, HARMONIES, bestInk, contrast, hexToHsl })',
+  {}
+);
+const hexOf = (r, g, b) =>
+  '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+test('texto sobre qualquer cor da paleta passa no AA', () => {
+  for (let r = 0; r <= 255; r += 15) {
+    for (let g = 0; g <= 255; g += 15) {
+      for (let b = 0; b <= 255; b += 15) {
+        const hex = hexOf(r, g, b);
+        assert.ok(api.contrast(hex, api.bestInk(hex)) >= 4.5, hex);
+      }
+    }
+  }
+});
+
+test('cor base acromatica gera paleta neutra, sem duplicatas', () => {
+  for (const base of ['#FFFFFF', '#000000', '#808080', '#F5F5F5', '#2B2B2B']) {
+    for (const harm of api.HARMONIES) {
+      api.state.base = base;
+      api.state.harmony = harm.id;
+      const palette = api.generate();
+      assert.equal(new Set(palette).size, 5, base + ' ' + harm.id + ' ' + palette);
+      for (const hex of palette) {
+        assert.ok(api.hexToHsl(hex).s <= 14, base + ' ' + harm.id + ' ' + hex + ' avermelhou');
+      }
+    }
+  }
+});
+
+test('base cromatica extrema tambem nao gera duplicatas', () => {
+  for (const base of ['#FFF1E6', '#0A0503', '#FFE600', '#001133', '#B33A2B']) {
+    for (const harm of api.HARMONIES) {
+      api.state.base = base;
+      api.state.harmony = harm.id;
+      const palette = api.generate();
+      assert.equal(new Set(palette).size, 5, base + ' ' + harm.id + ' ' + palette);
+    }
+  }
+});
+
+test('confirmar exclusao legivel e ancoras fora do cabecalho fixo', () => {
+  const css = read('css/style.css');
+  assert.match(css, /\.btn\.danger\.confirm \{[^}]*color: var\(--bg\)/);
+  assert.match(css, /scroll-padding-top:/);
+  assert.doesNotMatch(css, /\.swatch \.name \{[^}]*opacity/);
+  assert.doesNotMatch(css, /\.swatch \.ratios \{[^}]*opacity/);
+});
+
+test('resultados dinamicos anunciados e rolagem respeita reduced-motion', () => {
+  const html = read('index.html');
+  assert.match(html, /id="sr-announcer" aria-live="polite"/);
+  assert.match(html, /class="ratio-big" aria-live="polite"/);
+  assert.match(html, /id="matrix-summary"[^>]*aria-live="polite"/);
+  assert.match(appJs, /function scrollBehavior\(\)/);
+  assert.match(appJs, /prefers-reduced-motion: reduce/);
+  assert.ok(!appJs.includes('behavior: "smooth"'));
+});
+
+test('foco de teclado sobrevive aos re-renders', () => {
+  assert.match(appJs, /function captureFocusKey\(\)/);
+  assert.match(appJs, /function restoreFocusKey\(key\)/);
+  for (const key of ['-travar', 'harmonia-', 'exportar-']) {
+    assert.ok(appJs.includes(key), key);
+  }
+});
+
+test('desfazer cobre edicao de cor e cor base', () => {
+  const applyEdit = appJs.slice(appJs.indexOf('function applyEdit'), appJs.indexOf('function openEditor'));
+  assert.match(applyEdit, /pushHistory\(\)/);
+  const baseStart = appJs.indexOf('$("base-color").addEventListener("input"');
+  const basePicker = appJs.slice(baseStart, baseStart + 600);
+  assert.match(basePicker, /pushHistory\(\)/);
+});
+
+test('README conta a verdade sobre o armazenamento local', () => {
+  const readme = read('README.md');
+  assert.match(readme, /localStorage/);
+  assert.ok(!readme.includes('cookies ou armazenamento local'));
+});

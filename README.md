@@ -102,7 +102,7 @@ Os testes conferem os arquivos principais, as referências do index, a ausência
 ## Segurança
 
 - Nenhum arquivo é enviado para servidor: a imagem da paleta é lida localmente.
-- Sem chamadas de rede, cookies ou armazenamento local no código da ferramenta.
+- Sem chamadas de rede nem cookies. O único armazenamento local é o das paletas salvas: elas ficam no `localStorage` deste navegador, neste aparelho, e somem se você excluir as paletas ou limpar os dados do site.
 - O único recurso externo é a fonte do Google Fonts.
 - Content Security Policy e HTTPS com HSTS na hospedagem.
 

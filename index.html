@@ -59,7 +59,7 @@
             <button class="btn" id="btn-save-cancel" type="button">Cancelar</button>
           </div>
         </form>
-        <div class="stage" id="stage" role="list" aria-label="Paleta atual"></div>
+        <div class="stage" id="stage" role="list" aria-label="Paleta atual" tabindex="-1"></div>
 
         <div class="editor" id="editor" hidden tabindex="-1" aria-label="Editor de cor">
           <div class="editor-head">
@@ -186,7 +186,7 @@
               </div>
             </div>
 
-            <div class="ratio-big">
+            <div class="ratio-big" aria-live="polite" aria-atomic="true">
               <span class="num" id="ratio-num">—</span>
               <span class="verdict" id="ratio-verdict"></span>
             </div>
@@ -221,7 +221,7 @@
           <div class="card">
             <div class="ctl-label" style="margin-bottom:12px">Matriz de contraste (linha: texto, coluna: fundo)</div>
             <div class="matrix" id="matrix"></div>
-            <p class="hint" id="matrix-summary" style="margin:14px 0 0"></p>
+            <p class="hint" id="matrix-summary" style="margin:14px 0 0" aria-live="polite"></p>
           </div>
           <div class="card" id="blind-card"></div>
         </div>
@@ -273,6 +273,7 @@
       </footer>
     </main>
 
+    <div class="sr-only" id="sr-announcer" aria-live="polite" aria-atomic="true"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <script src="js/app.js"></script>

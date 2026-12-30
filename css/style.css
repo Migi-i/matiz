@@ -26,7 +26,12 @@
         }
       }
       * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
+      html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; margin: -1px;
+        padding: 0; overflow: hidden; clip: rect(0 0 0 0);
+        white-space: nowrap; border: 0;
+      }
       body {
         margin: 0;
         background: var(--bg);
@@ -75,7 +80,8 @@
       .btn.small { min-height: 34px; padding: 0 9px; font-size: 0.85rem; }
       .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
       .btn.danger:hover { background: color-mix(in srgb, var(--bad) 10%, transparent); }
-      .btn.danger.confirm { background: var(--bad); border-color: var(--bad); color: #fff; }
+      .btn.danger.confirm { background: var(--bad); border-color: var(--bad); color: var(--bg); }
+      .btn.danger.confirm:hover { background: var(--bad); }
 
       /* ---------- abertura ---------- */
       .intro { padding: 30px 0 20px; }
@@ -184,7 +190,7 @@
       .swatch .info { display: flex; flex-direction: column; }
       .swatch .name {
         font-family: "IBM Plex Serif", Georgia, serif; font-style: italic;
-        font-size: 1rem; opacity: 0.92;
+        font-size: 1rem;
         height: 1.5rem; line-height: 1.5rem; flex: none;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
@@ -199,7 +205,7 @@
       .swatch .ratios {
         display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
         height: calc(2 * 1.35em + 2px); flex: none;
-        font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; line-height: 1.35; opacity: 0.92;
+        font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; line-height: 1.35;
       }
       .swatch .ratios span { white-space: nowrap; }
 
@@ -475,7 +481,7 @@
         display: flex; flex-direction: column; justify-content: flex-end; gap: 1px;
       }
       .scale .step { font-weight: 600; font-size: 0.88rem; }
-      .scale .shex { font-family: "IBM Plex Mono", monospace; font-size: 0.66rem; opacity: 0.92; }
+      .scale .shex { font-family: "IBM Plex Mono", monospace; font-size: 0.66rem; }
       .scale .aa { font-family: "IBM Plex Mono", monospace; font-size: 0.64rem; font-weight: 600; min-height: 0.85em; }
 
       /* imagem */

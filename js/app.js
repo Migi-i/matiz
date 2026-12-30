@@ -54,7 +54,9 @@
         if (l1 < l2) { var t = l1; l1 = l2; l2 = t; }
         return (l1 + 0.05) / (l2 + 0.05);
       }
-      function bestInk(hex) { return contrast(hex, "#FFFFFF") >= contrast(hex, "#111116") ? "#FFFFFF" : "#111116"; }
+      /* preto puro, nao um quase-preto: so assim o melhor dos dois (branco ou
+         preto) passa de 4,5:1 sobre qualquer cor, inclusive as medias */
+      function bestInk(hex) { return contrast(hex, "#FFFFFF") >= contrast(hex, "#000000") ? "#FFFFFF" : "#000000"; }
       function fmtRatio(r) { return (Math.round(r * 100) / 100).toFixed(2).replace(".", ","); }
 
       function colorName(hex) {
@@ -101,6 +103,10 @@
         paletteName: null
       };
       var undoStack = [];
+      /* desfazer guarda um passo por sessao de edicao (abrir o editor, mexer
+         no seletor da cor base), nao um por movimento de slider */
+      var editHistoryPushed = false;
+      var baseHistoryPushed = false;
       var editingIndex = -1;
       /* onde a pessoa estava antes de abrir o editor, para voltar ao fechar */
       var editorReturn = null;
@@ -108,10 +114,38 @@
       function generate() {
         var hsl = hexToHsl(state.base);
         var harm = HARMONIES.filter(function (x) { return x.id === state.harmony; })[0];
-        return harm.recipe.map(function (step) {
-          if (harm.absolute) return hslToHex(hsl.h + step[0], step[1], step[2]);
-          return hslToHex(hsl.h + step[0], clamp(hsl.s * step[1], 14, 96), clamp(hsl.l + step[2], 13, 87));
+        /* cor base acromatica (cinza, branco, preto) nao tem matiz de verdade:
+           forcar saturacao minima pintava a paleta de vermelho, porque o
+           matiz de um cinza e 0. Nela a saturacao fica a da base, e a luz
+           parte de uma faixa central para os deslocamentos nao colidirem
+           no teto nem no piso (branco monocromatico gerava cores iguais). */
+        var achromatic = hsl.s < 14;
+        var baseL = achromatic ? clamp(hsl.l, 40, 60) : hsl.l;
+        var triples = harm.recipe.map(function (step) {
+          if (harm.absolute) {
+            return { h: hsl.h + step[0], s: achromatic ? hsl.s : step[1], l: step[2] };
+          }
+          return {
+            h: hsl.h + step[0],
+            s: achromatic ? hsl.s * step[1] : clamp(hsl.s * step[1], 14, 96),
+            l: clamp(baseL + step[2], 13, 87)
+          };
         });
+        var hexes = triples.map(function (t) { return hslToHex(t.h, t.s, t.l); });
+        /* extremos de luz (base quase branca ou quase preta) achatam varios
+           deslocamentos no mesmo tom: afasta a luz da repetida ate separar */
+        for (var i = 1; i < hexes.length; i++) {
+          if (hexes.slice(0, i).indexOf(hexes[i]) === -1) continue;
+          var deltas = [-10, 10, -18, 18, -26, 26, -34, 34, -42, 42, -50, 50];
+          for (var d = 0; d < deltas.length; d++) {
+            var candL = clamp(triples[i].l + deltas[d], 8, 92);
+            var cand = hslToHex(triples[i].h, triples[i].s, candL);
+            if (hexes.slice(0, i).indexOf(cand) === -1) {
+              triples[i].l = candL; hexes[i] = cand; break;
+            }
+          }
+        }
+        return hexes;
       }
       function applyGenerated() {
         var next = generate();
@@ -124,6 +158,30 @@
         undoStack.push(JSON.stringify({ base: state.base, harmony: state.harmony, palette: state.palette }));
         if (undoStack.length > 40) undoStack.shift();
         $("btn-undo").disabled = false;
+      }
+      function scrollBehavior() {
+        return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      }
+      /* resultados dinamicos para leitor de tela, sem depender do toast visual */
+      function announce(msg) {
+        var el = $("sr-announcer");
+        if (!el) return;
+        el.textContent = "";
+        setTimeout(function () { el.textContent = msg; }, 40);
+      }
+      function announcePalette(prefix) {
+        announce(prefix + " Paleta: " + state.palette.map(function (p) { return p.hex; }).join(", ") + ".");
+      }
+      /* re-render recria os botoes e o foco de teclado caia no body: quem
+         tinha foco guarda uma chave estavel e recupera o foco no gemeo novo */
+      function captureFocusKey() {
+        var ae = document.activeElement;
+        return ae && ae.dataset && ae.dataset.focusKey ? ae.dataset.focusKey : null;
+      }
+      function restoreFocusKey(key) {
+        if (!key || document.activeElement !== document.body) return;
+        var el = document.querySelector('[data-focus-key="' + key + '"]');
+        if (el) el.focus({ preventScroll: true });
       }
 
       /* ============ toast / copiar ============ */
@@ -229,6 +287,7 @@
         }).join("|");
         if (sig === savedRenderSig) return;
         savedRenderSig = sig;
+        var focusKey = captureFocusKey();
         var grid = $("saved-grid");
         grid.innerHTML = "";
         $("saved-empty").style.display = savedPalettes.length ? "none" : "";
@@ -242,6 +301,7 @@
           strip.type = "button";
           strip.className = "saved-strip";
           strip.setAttribute("aria-label", "Abrir a paleta " + pal.name);
+          strip.dataset.focusKey = "salva-" + pal.id + "-abrir-faixa";
           strip.title = "Abrir esta paleta";
           pal.colors.forEach(function (hex) {
             var seg = document.createElement("i");
@@ -280,16 +340,19 @@
           actions.className = "saved-actions";
           var openBtn = document.createElement("button");
           openBtn.type = "button"; openBtn.className = "btn small primary"; openBtn.textContent = "Abrir";
+          openBtn.dataset.focusKey = "salva-" + pal.id + "-abrir";
           openBtn.addEventListener("click", function () { openSaved(pal.id); });
           var linkBtn = document.createElement("button");
           linkBtn.type = "button"; linkBtn.className = "btn small"; linkBtn.textContent = "Copiar link";
           linkBtn.setAttribute("aria-label", "Copiar o link da paleta " + pal.name);
+          linkBtn.dataset.focusKey = "salva-" + pal.id + "-link";
           linkBtn.addEventListener("click", function () { copyPaletteLink(pal); });
           var delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "btn small danger" + (pendingDeleteId === pal.id ? " confirm" : "");
           delBtn.textContent = pendingDeleteId === pal.id ? "Confirmar exclusão" : "Excluir";
           delBtn.setAttribute("aria-label", (pendingDeleteId === pal.id ? "Confirmar a exclusão da paleta " : "Excluir a paleta ") + pal.name);
+          delBtn.dataset.focusKey = "salva-" + pal.id + "-excluir";
           delBtn.addEventListener("click", function () { deleteSaved(pal.id); });
           actions.appendChild(openBtn);
           actions.appendChild(linkBtn);
@@ -298,6 +361,7 @@
           card.appendChild(body);
           grid.appendChild(card);
         });
+        restoreFocusKey(focusKey);
       }
       function openSaved(id) {
         var pal = savedPalettes.filter(function (p) { return p.id === id; })[0];
@@ -306,8 +370,10 @@
         pushHistory();
         applyPaletteData(pal);
         update();
-        document.getElementById("paleta").scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("paleta").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+        $("stage").focus({ preventScroll: true });
         toast("Paleta “" + pal.name + "” aberta.");
+        announcePalette("Paleta “" + pal.name + "” aberta.");
       }
       function deleteSaved(id) {
         var pal = savedPalettes.filter(function (p) { return p.id === id; })[0];
@@ -335,7 +401,7 @@
       function flashSaved(id) {
         var card = document.querySelector('.saved-card[data-id="' + id + '"]');
         if (!card) return;
-        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
         card.classList.add("flash");
         setTimeout(function () { card.classList.remove("flash"); }, 1800);
       }
@@ -390,7 +456,7 @@
         }
         if (savedPalettes.length >= SAVED_LIMIT) {
           toast("Você já tem " + SAVED_LIMIT + " paletas salvas. Exclua alguma para salvar outra.");
-          document.getElementById("salvas").scrollIntoView({ behavior: "smooth" });
+          document.getElementById("salvas").scrollIntoView({ behavior: scrollBehavior() });
           return;
         }
         data.name = $("save-name").value.trim().slice(0, 60) || suggestedName();
@@ -459,10 +525,12 @@
         applyPaletteData(data);
         update();
         toast(data.name ? "Paleta “" + data.name + "” carregada do link." : "Paleta do link carregada.");
+        announcePalette("Paleta do link carregada.");
       });
 
       /* ============ render: paleta ============ */
       function renderPalette() {
+        var focusKey = captureFocusKey();
         var stage = $("stage");
         stage.innerHTML = "";
         state.palette.forEach(function (item, i) {
@@ -483,20 +551,21 @@
           col.innerHTML =
             '<div class="info">' +
               '<div class="name">' + colorName(item.hex) + "</div>" +
-              '<button class="hex" type="button" data-act="copy" aria-label="Copiar ' + item.hex + '">' + item.hex + "</button>" +
+              '<button class="hex" type="button" data-act="copy" data-focus-key="paleta-' + i + '-hex" aria-label="Copiar ' + item.hex + '">' + item.hex + "</button>" +
               '<div class="ratios"><span title="Contraste com texto branco">branco ' + fmtRatio(contrast(item.hex, "#FFFFFF")) + ':1</span>' +
-              '<span title="Contraste com texto preto">preto ' + fmtRatio(contrast(item.hex, "#111116")) + ":1</span></div>" +
+              '<span title="Contraste com texto preto">preto ' + fmtRatio(contrast(item.hex, "#000000")) + ":1</span></div>" +
             "</div>" +
             '<div class="actions">' +
-              '<button class="icon-btn" type="button" data-act="copy" aria-label="Copiar ' + item.hex + '" title="Copiar">' + copyIcon + "</button>" +
-              '<button class="icon-btn' + (item.locked ? " locked" : "") + '" type="button" data-act="lock" aria-pressed="' + item.locked + '" aria-label="' + (item.locked ? "Destravar cor " : "Travar cor ") + item.hex + '" title="' + (item.locked ? "Destravar" : "Travar") + '">' + lockIcon + "</button>" +
-              '<button class="icon-btn" type="button" data-act="edit" aria-expanded="' + (editingIndex === i) + '" aria-controls="editor" aria-label="Editar cor ' + item.hex + '" title="Editar">' + editIcon + "</button>" +
-              '<button class="txt-btn" type="button" data-act="test">testar</button>' +
+              '<button class="icon-btn" type="button" data-act="copy" data-focus-key="paleta-' + i + '-copiar" aria-label="Copiar ' + item.hex + '" title="Copiar">' + copyIcon + "</button>" +
+              '<button class="icon-btn' + (item.locked ? " locked" : "") + '" type="button" data-act="lock" data-focus-key="paleta-' + i + '-travar" aria-pressed="' + item.locked + '" aria-label="' + (item.locked ? "Destravar cor " : "Travar cor ") + item.hex + '" title="' + (item.locked ? "Destravar" : "Travar") + '">' + lockIcon + "</button>" +
+              '<button class="icon-btn" type="button" data-act="edit" data-focus-key="paleta-' + i + '-editar" aria-expanded="' + (editingIndex === i) + '" aria-controls="editor" aria-label="Editar cor ' + item.hex + '" title="Editar">' + editIcon + "</button>" +
+              '<button class="txt-btn" type="button" data-act="test" data-focus-key="paleta-' + i + '-testar">testar</button>' +
             "</div>";
           stage.appendChild(col);
         });
         if (document.activeElement !== $("base-color")) $("base-color").value = state.base;
         if (document.activeElement !== $("base-hex")) $("base-hex").value = state.base;
+        restoreFocusKey(focusKey);
       }
 
       $("stage").addEventListener("click", function (e) {
@@ -516,7 +585,7 @@
           state.bg = item.hex;
           state.fg = bestInk(item.hex);
           renderContrast();
-          document.getElementById("contraste").scrollIntoView({ behavior: "smooth", block: "start" });
+          document.getElementById("contraste").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
           toast("Testando texto sobre " + item.hex);
         }
       });
@@ -545,12 +614,14 @@
         $("sl-r").style.setProperty("--track", "linear-gradient(90deg,rgb(0," + rgb.g + "," + rgb.b + "),rgb(255," + rgb.g + "," + rgb.b + "))");
         $("sl-g").style.setProperty("--track", "linear-gradient(90deg,rgb(" + rgb.r + ",0," + rgb.b + "),rgb(" + rgb.r + ",255," + rgb.b + "))");
         $("sl-b").style.setProperty("--track", "linear-gradient(90deg,rgb(" + rgb.r + "," + rgb.g + ",0),rgb(" + rgb.r + "," + rgb.g + ",255))");
+        var focusKey = captureFocusKey();
         var vars = $("editor-variations");
         vars.innerHTML = "";
         [14, 26, 38, 50, 62, 74, 86].forEach(function (stepL) {
           var vHex = hslToHex(hsl.h, hsl.s, stepL);
           var b = document.createElement("button");
           b.type = "button";
+          b.dataset.focusKey = "variacao-" + stepL;
           b.style.background = vHex;
           b.title = vHex;
           b.setAttribute("aria-label", "Usar a variação " + vHex);
@@ -558,10 +629,16 @@
           b.addEventListener("click", function () { applyEdit(vHex); });
           vars.appendChild(b);
         });
+        restoreFocusKey(focusKey);
       }
       function applyEdit(hex) {
         if (editingIndex < 0) return;
-        state.palette[editingIndex].hex = hex.toUpperCase();
+        hex = hex.toUpperCase();
+        if (hex !== state.palette[editingIndex].hex && !editHistoryPushed) {
+          pushHistory();
+          editHistoryPushed = true;
+        }
+        state.palette[editingIndex].hex = hex;
         state.paletteName = null;
         update();
         syncEditor();
@@ -580,11 +657,12 @@
           };
         }
         editingIndex = i;
+        editHistoryPushed = false;
         $("editor").hidden = false;
         renderPalette();
         syncEditor();
         $("editor").scrollIntoView({
-          behavior: "smooth",
+          behavior: scrollBehavior(),
           block: window.matchMedia("(max-width: 759px)").matches ? "start" : "nearest"
         });
         $("editor").focus({ preventScroll: true });
@@ -595,6 +673,7 @@
         var back = editorReturn;
         editorReturn = null;
         editingIndex = -1;
+        editHistoryPushed = false;
         $("editor").hidden = true;
         renderPalette();
         if (returnFocus) {
@@ -612,7 +691,7 @@
             window.scrollTo({
               left: back.x,
               top: Math.max(0, top),
-              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+              behavior: scrollBehavior()
             });
           }
         }
@@ -672,11 +751,13 @@
 
       /* ============ render: harmonias ============ */
       function renderHarmonies() {
+        var focusKey = captureFocusKey();
         var box = $("harmonies");
         box.innerHTML = "";
         HARMONIES.forEach(function (h) {
           var b = document.createElement("button");
           b.type = "button"; b.className = "pill"; b.textContent = h.label;
+          b.dataset.focusKey = "harmonia-" + h.id;
           b.setAttribute("aria-pressed", String(state.harmony === h.id));
           b.addEventListener("click", function () {
             if (state.harmony === h.id) return;
@@ -686,9 +767,11 @@
             state.paletteName = null;
             applyGenerated();
             update();
+            announcePalette("Harmonia " + h.label + ".");
           });
           box.appendChild(b);
         });
+        restoreFocusKey(focusKey);
       }
 
       /* ============ render: contraste ============ */
@@ -699,6 +782,7 @@
         { id: "aaa-large", label: "AAA grande", desc: "Títulos, nível máximo", min: 4.5 }
       ];
       function renderContrast() {
+        var focusKey = captureFocusKey();
         var r = contrast(state.fg, state.bg);
         if (document.activeElement !== $("fg-color")) $("fg-color").value = state.fg;
         if (document.activeElement !== $("bg-color")) $("bg-color").value = state.bg;
@@ -727,7 +811,7 @@
         pbtn.style.background = state.fg;
         pbtn.style.color = state.bg;
 
-        var candidates = ["#FFFFFF", "#111116"].concat(state.palette.map(function (p) { return p.hex; }));
+        var candidates = ["#FFFFFF", "#000000"].concat(state.palette.map(function (p) { return p.hex; }));
         var seen = {}, passing = [];
         candidates.forEach(function (hex) {
           if (seen[hex] || hex === state.bg) return;
@@ -744,10 +828,12 @@
         passing.slice(0, 6).forEach(function (c) {
           var b = document.createElement("button");
           b.type = "button"; b.className = "chip";
+          b.dataset.focusKey = "sugestao-" + c.hex;
           b.innerHTML = '<i style="background:' + c.hex + '"></i>' + c.hex + " · " + fmtRatio(c.ratio) + ":1";
           b.addEventListener("click", function () { state.fg = c.hex; renderContrast(); });
           chips.appendChild(b);
         });
+        restoreFocusKey(focusKey);
       }
 
       function fixContrast(target) {
@@ -790,6 +876,7 @@
 
       /* ============ render: matriz ============ */
       function renderMatrix() {
+        var focusKey = captureFocusKey();
         var m = $("matrix");
         m.innerHTML = "";
         var corner = document.createElement("div");
@@ -808,6 +895,7 @@
           state.palette.forEach(function (col, ci) {
             var cell = document.createElement("button");
             cell.type = "button"; cell.className = "cell";
+            cell.dataset.focusKey = "matriz-" + ri + "-" + ci;
             if (ri === ci) {
               cell.classList.add("diag"); cell.textContent = "—"; cell.disabled = true;
             } else {
@@ -819,7 +907,7 @@
               cell.setAttribute("aria-label", "Texto " + row.hex + " sobre fundo " + col.hex + ": " + fmtRatio(r) + " para 1");
               cell.addEventListener("click", function () {
                 state.fg = row.hex; state.bg = col.hex; renderContrast();
-                document.getElementById("contraste").scrollIntoView({ behavior: "smooth" });
+                document.getElementById("contraste").scrollIntoView({ behavior: scrollBehavior() });
               });
             }
             m.appendChild(cell);
@@ -827,6 +915,7 @@
         });
         $("matrix-summary").textContent = passing + " de " + pairs + " pares da paleta passam no AA (4,5:1) para texto comum." +
           (passing === 0 ? " Considere incluir um tom bem claro e um bem escuro." : "");
+        restoreFocusKey(focusKey);
       }
 
       /* ============ render: daltonismo ============ */
@@ -882,14 +971,16 @@
       var STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
       var STEP_L = [97, 93, 86, 76, 64, 52, 42, 33, 25, 17, 11];
       function renderScale() {
+        var focusKey = captureFocusKey();
         var hsl = hexToHsl(state.base);
         var box = $("scale");
         box.innerHTML = "";
         STEPS.forEach(function (step, i) {
-          var sat = clamp(hsl.s * (i < 3 ? 0.75 : i > 8 ? 0.85 : 1), 8, 96);
+          var sat = hsl.s < 14 ? hsl.s : clamp(hsl.s * (i < 3 ? 0.75 : i > 8 ? 0.85 : 1), 8, 96);
           var hex = hslToHex(hsl.h, sat, STEP_L[i]);
           var b = document.createElement("button");
           b.type = "button";
+          b.dataset.focusKey = "tom-" + step;
           b.style.background = hex;
           b.style.color = bestInk(hex);
           b.innerHTML = '<span class="aa">' + (contrast(hex, "#FFFFFF") >= 4.5 ? "AA" : "") + '</span>' +
@@ -898,6 +989,7 @@
           b.addEventListener("click", function () { copyText(hex); });
           box.appendChild(b);
         });
+        restoreFocusKey(focusKey);
       }
 
       /* ============ exportar ============ */
@@ -933,22 +1025,28 @@
               rgb: "rgb(" + c.r + ", " + c.g + ", " + c.b + ")",
               hsl: "hsl(" + Math.round(hsl.h) + ", " + Math.round(hsl.s) + "%, " + Math.round(hsl.l) + "%)",
               contrasteComBranco: Number(contrast(h, "#FFFFFF").toFixed(2)),
-              contrasteComPreto: Number(contrast(h, "#111116").toFixed(2))
+              contrasteComPreto: Number(contrast(h, "#000000").toFixed(2))
             };
           })
         }, null, 2);
       }
       function renderExport() {
+        var focusKey = captureFocusKey();
         var tabs = $("export-tabs");
         tabs.innerHTML = "";
         FORMATS.forEach(function (f) {
           var b = document.createElement("button");
           b.type = "button"; b.className = "pill"; b.textContent = f.label;
+          b.dataset.focusKey = "exportar-" + f.id;
           b.setAttribute("aria-pressed", String(state.exportFmt === f.id));
-          b.addEventListener("click", function () { state.exportFmt = f.id; renderExport(); });
+          b.addEventListener("click", function () {
+            state.exportFmt = f.id; renderExport();
+            announce("Código da paleta em " + f.label + " pronto para copiar.");
+          });
           tabs.appendChild(b);
         });
         $("export-code").textContent = exportCode();
+        restoreFocusKey(focusKey);
       }
       $("btn-copy-code").addEventListener("click", function () {
         copyText(exportCode(), "Código copiado.");
@@ -977,9 +1075,7 @@
           ctx.font = "600 44px 'IBM Plex Mono', monospace";
           ctx.fillText(p.hex, i * w + 36, canvas.height - 90);
           ctx.font = "italic 500 32px 'IBM Plex Serif', Georgia, serif";
-          ctx.globalAlpha = 0.85;
           ctx.fillText(colorName(p.hex), i * w + 36, canvas.height - 140);
-          ctx.globalAlpha = 1;
         });
         canvas.toBlob(function (blob) {
           download("matiz-paleta.png", blob);
@@ -1083,8 +1179,10 @@
         state.base = picks[0];
         state.paletteName = null;
         update();
-        document.getElementById("paleta").scrollIntoView({ behavior: "smooth" });
+        document.getElementById("paleta").scrollIntoView({ behavior: scrollBehavior() });
+        $("stage").focus({ preventScroll: true });
         toast("Paleta da imagem aplicada.");
+        announcePalette("Paleta da imagem aplicada.");
       });
 
       /* ============ ações gerais ============ */
@@ -1099,6 +1197,7 @@
         state.base = hslToHex(Math.random() * 360, 52 + Math.random() * 36, 42 + Math.random() * 18);
         applyGenerated();
         update();
+        announcePalette("Nova paleta gerada.");
       }
       $("btn-random").addEventListener("click", randomPalette);
       $("btn-random-top").addEventListener("click", randomPalette);
@@ -1114,6 +1213,7 @@
         $("btn-undo").disabled = !undoStack.length;
         update();
         toast("Paleta anterior de volta.");
+        announcePalette("Desfeito.");
       });
       document.addEventListener("keydown", function (e) {
         var tag = (e.target.tagName || "").toLowerCase();
@@ -1133,10 +1233,18 @@
       });
       $("base-color").addEventListener("input", function (e) {
         closeEditor(false);
+        if (!baseHistoryPushed) {
+          pushHistory();
+          baseHistoryPushed = true;
+        }
         state.paletteName = null;
         state.base = e.target.value.toUpperCase();
         applyGenerated();
         update();
+      });
+      $("base-color").addEventListener("change", function () {
+        baseHistoryPushed = false;
+        announcePalette("Cor base " + state.base + ".");
       });
       $("base-hex").addEventListener("change", function (e) {
         if (isHex(e.target.value)) {
@@ -1146,6 +1254,7 @@
           state.base = normHex(e.target.value);
           applyGenerated();
           update();
+          announcePalette("Cor base " + state.base + ".");
         } else { e.target.value = state.base; toast("Código inválido. Use o formato #RRGGBB."); }
       });
 
