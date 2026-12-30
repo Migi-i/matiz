@@ -95,7 +95,7 @@ matiz/
 node --test tests/smoke.test.mjs
 ```
 
-Os testes conferem os arquivos principais, as referências do index, a ausência de chamadas de rede e a presença das funções de cor e contraste. Rodam a cada push pelo GitHub Actions.
+São 12 testes. Eles conferem os arquivos principais, as referências e a CSP do index, a ausência de chamadas de rede, que o texto sobre qualquer cor passa no AA, que bases acromáticas e extremas geram paletas sem duplicatas, a legibilidade da confirmação de exclusão e das âncoras, os anúncios para leitor de tela sem duplicação, o respeito a `prefers-reduced-motion`, a preservação do foco de teclado nos re-renders (inclusive ao desfazer o último passo e ao salvar uma paleta), o desfazer na edição de cor e na cor base e a descrição do armazenamento local neste README. Rodam a cada push pelo GitHub Actions.
 
 <p align="right">(<a href="#topo">voltar ao topo</a>)</p>
 

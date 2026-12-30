@@ -162,12 +162,16 @@
       function scrollBehavior() {
         return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
       }
-      /* resultados dinamicos para leitor de tela, sem depender do toast visual */
+      /* resultados dinamicos para leitor de tela, sem depender do toast visual.
+         Um anuncio pendente e substituido pelo seguinte: duas chamadas na
+         mesma acao nao viram duas leituras. */
+      var announceTimer = null;
       function announce(msg) {
         var el = $("sr-announcer");
         if (!el) return;
+        clearTimeout(announceTimer);
         el.textContent = "";
-        setTimeout(function () { el.textContent = msg; }, 40);
+        announceTimer = setTimeout(function () { el.textContent = msg; }, 40);
       }
       function announcePalette(prefix) {
         announce(prefix + " Paleta: " + state.palette.map(function (p) { return p.hex; }).join(", ") + ".");
@@ -186,10 +190,14 @@
 
       /* ============ toast / copiar ============ */
       var toastTimer = null;
-      function toast(msg) {
+      /* o toast e so visual (aria-hidden no HTML): quem anuncia para leitor
+         de tela e o sr-announcer, uma vez so. Quando a acao ja anuncia a
+         paleta inteira, o toast entra mudo para nao duplicar a leitura. */
+      function toast(msg, silent) {
         var t = $("toast"); t.textContent = msg; t.classList.add("show");
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200);
+        if (!silent) announce(msg);
       }
       function copyText(text, msg) {
         function done() { toast(msg || ("Copiado: " + text)); }
@@ -372,7 +380,7 @@
         update();
         document.getElementById("paleta").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
         $("stage").focus({ preventScroll: true });
-        toast("Paleta “" + pal.name + "” aberta.");
+        toast("Paleta “" + pal.name + "” aberta.", true);
         announcePalette("Paleta “" + pal.name + "” aberta.");
       }
       function deleteSaved(id) {
@@ -404,6 +412,14 @@
         card.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
         card.classList.add("flash");
         setTimeout(function () { card.classList.remove("flash"); }, 1800);
+      }
+      /* salvar fecha o painel que tinha o foco e re-renderiza a lista: sem
+         isto o foco caia no body. Ele vai para o cartao da paleta, que e
+         para onde a tela rola. */
+      function focusSaved(id) {
+        var btn = document.querySelector('[data-focus-key="salva-' + id + '-abrir"]');
+        if (btn) btn.focus({ preventScroll: true });
+        else $("btn-save").focus({ preventScroll: true });
       }
 
       /* --- painel de salvar --- */
@@ -452,11 +468,13 @@
         if (existing) {
           toast("Essa paleta já está salva como “" + existing.name + "”.");
           flashSaved(existing.id);
+          focusSaved(existing.id);
           return;
         }
         if (savedPalettes.length >= SAVED_LIMIT) {
           toast("Você já tem " + SAVED_LIMIT + " paletas salvas. Exclua alguma para salvar outra.");
           document.getElementById("salvas").scrollIntoView({ behavior: scrollBehavior() });
+          $("saved-title").focus({ preventScroll: true });
           return;
         }
         data.name = $("save-name").value.trim().slice(0, 60) || suggestedName();
@@ -467,6 +485,7 @@
         var persisted = persistSaved();
         renderSaved();
         flashSaved(data.id);
+        focusSaved(data.id);
         toast(persisted
           ? "Paleta “" + data.name + "” salva neste navegador."
           : "Paleta “" + data.name + "” salva nesta sessão. Este navegador não permitiu guardar para depois.");
@@ -524,7 +543,7 @@
         pushHistory();
         applyPaletteData(data);
         update();
-        toast(data.name ? "Paleta “" + data.name + "” carregada do link." : "Paleta do link carregada.");
+        toast(data.name ? "Paleta “" + data.name + "” carregada do link." : "Paleta do link carregada.", true);
         announcePalette("Paleta do link carregada.");
       });
 
@@ -1181,7 +1200,7 @@
         update();
         document.getElementById("paleta").scrollIntoView({ behavior: scrollBehavior() });
         $("stage").focus({ preventScroll: true });
-        toast("Paleta da imagem aplicada.");
+        toast("Paleta da imagem aplicada.", true);
         announcePalette("Paleta da imagem aplicada.");
       });
 
@@ -1206,13 +1225,27 @@
       $("space-key").addEventListener("click", randomPalette);
       $("btn-undo").addEventListener("click", function () {
         if (!undoStack.length) return;
+        /* desabilitar o botao focado no ultimo passo jogava o foco no body,
+           e fechar o editor escondia o controle focado: guarda os dois
+           casos para devolver o foco a um vizinho visivel depois */
+        var undoHadFocus = document.activeElement === $("btn-undo");
+        var editorFocusIndex = editingIndex >= 0 && $("editor").contains(document.activeElement)
+          ? editingIndex : -1;
         closeEditor(false);
         var prev = JSON.parse(undoStack.pop());
         state.base = prev.base; state.harmony = prev.harmony; state.palette = prev.palette;
         state.paletteName = null;
         $("btn-undo").disabled = !undoStack.length;
         update();
-        toast("Paleta anterior de volta.");
+        if ($("btn-undo").disabled && undoHadFocus) {
+          $("btn-png").focus({ preventScroll: true });
+        } else if (editorFocusIndex >= 0 && document.activeElement !== document.body
+            && $("editor").contains(document.activeElement)) {
+          var editBtn = document.querySelector(
+            '.swatch[data-index="' + editorFocusIndex + '"] [data-act="edit"]');
+          if (editBtn) editBtn.focus({ preventScroll: true });
+        }
+        toast("Paleta anterior de volta.", true);
         announcePalette("Desfeito.");
       });
       document.addEventListener("keydown", function (e) {

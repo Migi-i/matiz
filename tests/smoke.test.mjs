@@ -97,6 +97,16 @@ test('resultados dinamicos anunciados e rolagem respeita reduced-motion', () => 
   assert.match(appJs, /function scrollBehavior\(\)/);
   assert.match(appJs, /prefers-reduced-motion: reduce/);
   assert.ok(!appJs.includes('behavior: "smooth"'));
+  /* toast e so visual: quem anuncia e o sr-announcer, uma vez. Acoes que
+     anunciam a paleta inteira chamam o toast mudo, sem leitura duplicada */
+  assert.match(html, /id="toast" aria-hidden="true"/);
+  assert.ok(!html.includes('id="toast" role="status"'));
+  assert.match(appJs, /function toast\(msg, silent\)/);
+  assert.match(appJs, /if \(!silent\) announce\(msg\);/);
+  assert.match(appJs, /clearTimeout\(announceTimer\);/);
+  for (const trecho of ['aberta.", true)', 'carregada.", true)', 'aplicada.", true)', 'de volta.", true)']) {
+    assert.ok(appJs.includes(trecho), trecho);
+  }
 });
 
 test('foco de teclado sobrevive aos re-renders', () => {
@@ -105,6 +115,15 @@ test('foco de teclado sobrevive aos re-renders', () => {
   for (const key of ['-travar', 'harmonia-', 'exportar-']) {
     assert.ok(appJs.includes(key), key);
   }
+  /* desfazer o ultimo passo desabilita o botao focado: o foco vai para o
+     vizinho visivel em vez de cair no body */
+  const undo = appJs.slice(appJs.indexOf('$("btn-undo").addEventListener'), appJs.indexOf('document.addEventListener("keydown"', appJs.indexOf('$("btn-undo").addEventListener')));
+  assert.match(undo, /undoHadFocus/);
+  assert.match(undo, /\$\("btn-png"\)\.focus/);
+  /* salvar fecha o painel focado e re-renderiza: foco no cartao salvo */
+  assert.match(appJs, /function focusSaved\(id\)/);
+  assert.match(appJs, /focusSaved\(data\.id\);/);
+  assert.match(appJs, /focusSaved\(existing\.id\);/);
 });
 
 test('desfazer cobre edicao de cor e cor base', () => {
@@ -119,4 +138,6 @@ test('README conta a verdade sobre o armazenamento local', () => {
   const readme = read('README.md');
   assert.match(readme, /localStorage/);
   assert.ok(!readme.includes('cookies ou armazenamento local'));
+  /* a secao de testes do README reflete a suite atual */
+  assert.match(readme, /São 12 testes/);
 });
